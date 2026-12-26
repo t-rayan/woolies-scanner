@@ -1,17 +1,16 @@
 const { onRequest } = require("firebase-functions/v2/https");
 const logger = require("firebase-functions/logger");
-const corsHandler = require("cors")({ origin: true }); // 👈 Native CORS handler
+const corsHandler = require("cors")({ origin: true });
+const { GoogleGenAI } = require("@google/genai");
 
 exports.analyzeSheetProxy = onRequest(
-  { secrets: ["CLAUDE_KEY"] ,
-    timeoutSeconds: 300,  // 👈 5 minutes (max for v2 is 3600)
-    memory: "512MiB",     // 👈 also helps with large base64 images
-
-  }, // Removed dynamic options wrapper
+  {
+    secrets: ["GEMINI_API_KEY"],
+    timeoutSeconds: 300,
+    memory: "512MiB",
+  },
   async (req, res) => {
-    // Wrap the entire execution block inside the CORS handler
     return corsHandler(req, res, async () => {
-      // Handle explicit preflight exit
       if (req.method === "OPTIONS") {
         res.status(204).send("");
         return;
@@ -28,53 +27,30 @@ exports.analyzeSheetProxy = onRequest(
           body = JSON.parse(body);
         }
 
-        const { base64Image, prompt } = body;
-        const apiKey = process.env.CLAUDE_KEY;
+        const { base64Image, prompt, mimeType = "image/png" } = body;
+        const apiKey = process.env.GEMINI_API_KEY;
 
         if (!apiKey) {
           res.status(500).json({
-            error: "API Key missing in server environment variables.",
+            error: "GEMINI_API_KEY missing in server environment variables.",
           });
           return;
         }
 
-        const anthropicResponse = await fetch(
-          "https://api.anthropic.com/v1/messages",
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "x-api-key": apiKey,
-              "anthropic-version": "2023-06-01",
-            },
-            body: JSON.stringify({
-              model: "claude-opus-4-6",
-              max_tokens: 4000,
-              messages: [
-                {
-                  role: "user",
-                  content: [
-                    {
-                      type: "image",
-                      source: {
-                        type: "base64",
-                        media_type: "image/jpeg",
-                        data: base64Image,
-                      },
-                    },
-                    {
-                      type: "text",
-                      text: prompt,
-                    },
-                  ],
-                },
-              ],
-            }),
-          },
-        );
+        const ai = new GoogleGenAI({ apiKey });
 
-        const data = await anthropicResponse.json();
-        res.status(anthropicResponse.status).json(data);
+        const interaction = await ai.interactions.create({
+          model: "gemini-4-hydrogen", // or "gemini-helium" / "gemini-4-neon"
+          input: [
+            { type: "text", text: prompt },
+            { type: "image", data: base64Image, mime_type: mimeType },
+          ],
+        });
+
+        res.status(200).json({
+          text: interaction.output_text,
+          raw: interaction,
+        });
       } catch (error) {
         logger.error("Proxy Execution Error:", error);
         res.status(500).json({ error: error.message });

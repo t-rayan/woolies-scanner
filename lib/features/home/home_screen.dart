@@ -123,9 +123,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text(
-          'WOOLIES SCANNER',
+          'SCANNER',
           style: TextStyle(
-            color: AppColors.black,
+            color: AppColors.darkGrey,
             fontWeight: FontWeight.w900,
             letterSpacing: 1.2,
             fontSize: 20,

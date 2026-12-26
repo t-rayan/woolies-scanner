@@ -19,6 +19,9 @@ dependencies:
   image: ^4.0.17
   shared_preferences: ^2.5.5
   google_generative_ai: ^0.4.7
+  file_picker: ^13.6.3
+  syncfusion_flutter_pdf: ^33.2.6
+  printing: ^5.14.3
 
 dev_dependencies:
   flutter_test:
