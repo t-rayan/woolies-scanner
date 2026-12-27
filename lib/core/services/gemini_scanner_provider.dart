@@ -23,8 +23,13 @@ final geminiPlanogramProvider =
 
 class GeminiPlanogramNotifier extends StateNotifier<AsyncValue<Planogram?>> {
   final SupabaseService _supabase;
+  final http.Client _httpClient;
 
-  GeminiPlanogramNotifier(this._supabase) : super(const AsyncValue.data(null));
+  GeminiPlanogramNotifier(
+    this._supabase, {
+    http.Client? httpClient,
+  })  : _httpClient = httpClient ?? http.Client(),
+        super(const AsyncValue.data(null));
 
   static const String _prompt = '''
 You are an expert retail planogram and promo sheet analyst. Extract EVERY visible product from the entire image—including the very top header/banner band, side columns, and main gondola grid. Never skip a section because it looks like a header, callout, or border.
@@ -65,7 +70,7 @@ You are an expert retail planogram and promo sheet analyst. Extract EVERY visibl
 
     for (int attempt = 0; attempt <= maxRetries; attempt++) {
       try {
-        final response = await http.post(
+        final response = await _httpClient.post(
           Uri.parse(_proxyUrl),
           headers: {'Content-Type': 'application/json'},
           body: jsonEncode({

@@ -10,7 +10,7 @@ import '../../widgets/cage_fab_button.dart';
 import '../../widgets/search_fab_button.dart';
 import '../products/product_database_provider.dart';
 import '../products/product_provider.dart';
-import './gemini_scanner_provider.dart';
+import '../../core/services/gemini_scanner_provider.dart';
 import './pdf_scanner_screen.dart';
 
 class ScannerScreen extends ConsumerStatefulWidget {

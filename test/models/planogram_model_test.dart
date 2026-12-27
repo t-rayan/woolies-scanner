@@ -77,7 +77,7 @@ void main() {
     });
 
     test('toMap() and fromMap() round-trip correctly', () {
-      final original = Planogram(
+      const original = Planogram(
         planogramDate: '10/04/2025',
         category: 'Back Gondola Ends',
         aisles: [
