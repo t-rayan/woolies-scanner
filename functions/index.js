@@ -3,6 +3,12 @@ const logger = require("firebase-functions/logger");
 const corsHandler = require("cors")({ origin: true });
 const { GoogleGenAI } = require("@google/genai");
 
+// Primary model first, fallback model second
+const MODEL_CHAIN = [
+  "gemini-3.5-flash-lite", // 15 RPM, 250K TPM
+  "gemini-3.8-flash",      // 5 RPM, 250K TPM (fallback)
+];
+
 exports.analyzeSheetProxy = onRequest(
   {
     secrets: ["GEMINI_API_KEY"],
@@ -39,18 +45,35 @@ exports.analyzeSheetProxy = onRequest(
 
         const ai = new GoogleGenAI({ apiKey });
 
-        const interaction = await ai.interactions.create({
-          model: "gemini-4-hydrogen", // or "gemini-helium" / "gemini-4-neon"
-          input: [
-            { type: "text", text: prompt },
-            { type: "image", data: base64Image, mime_type: mimeType },
-          ],
-        });
+        let lastError = null;
 
-        res.status(200).json({
-          text: interaction.output_text,
-          raw: interaction,
-        });
+        for (const model of MODEL_CHAIN) {
+          try {
+            logger.info(`Attempting sheet analysis with model: ${model}`);
+
+            const interaction = await ai.interactions.create({
+              model,
+              input: [
+                { type: "text", text: prompt },
+                { type: "image", data: base64Image, mime_type: mimeType },
+              ],
+            });
+
+            res.status(200).json({
+              text: interaction.output_text,
+              modelUsed: model,
+              raw: interaction,
+            });
+            return;
+          } catch (err) {
+            lastError = err;
+            logger.warn(`Model ${model} failed: ${err.message}`);
+            // Continue to next model in MODEL_CHAIN
+          }
+        }
+
+        // If all models in the chain failed
+        throw lastError || new Error("All Gemini models failed.");
       } catch (error) {
         logger.error("Proxy Execution Error:", error);
         res.status(500).json({ error: error.message });
